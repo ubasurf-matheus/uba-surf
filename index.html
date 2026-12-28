@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="robots" content="noindex, nofollow">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Uba Surf">
+<title>Uba Surf</title>
+<link id="-gd-engine-icon" rel="icon" type="image/png" href="index.icon.png" />
+<link rel="apple-touch-icon" href="index.apple-touch-icon.png"/>
+
+<style>
+html, body { margin: 0; height: 100%; background: #04121b; overflow: hidden; overscroll-behavior: none; touch-action: none;
+	-webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
+	font-family: -apple-system, "Segoe UI", Roboto, sans-serif; color: #edfafa; }
+#canvas { display: block; outline: none; touch-action: none; }
+.tela { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+	gap: 18px; text-align: center; padding: 20px; box-sizing: border-box; background: linear-gradient(#0a3550, #0f6e78 58%, #04121b); }
+h1 { margin: 0; font-size: min(17vh, 15vw); line-height: 1; font-weight: 900; font-style: italic; letter-spacing: -.02em; }
+.fio { width: min(50vw, 340px); height: 7px; background: #21dbc9; transform: skewX(-16deg); }
+#barra { width: min(60vw, 420px); height: 16px; background: rgba(255,255,255,.14); transform: skewX(-16deg); overflow: hidden; }
+#barra i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #b8861a, #ffc72e); }
+#jogar { display: none; border: 0; padding: 16px 44px; font: italic 900 24px/1 -apple-system, "Segoe UI", Roboto, sans-serif; color: #fff; background: #ff5c33;
+	transform: skewX(-8deg); border-radius: 8px; }
+#recado { font-size: 15px; opacity: .85; max-width: 460px; line-height: 1.4; }
+#girar { display: none; z-index: 5; }
+#girar svg { width: 110px; }
+@media (orientation: portrait) and (pointer: coarse) { #girar { display: flex; } }
+</style>
+</head>
+<body>
+<canvas id="canvas" tabindex="0">Seu navegador não abre o jogo.</canvas>
+<div class="tela" id="abertura">
+	<h1>UBA SURF</h1><div class="fio"></div>
+	<div id="barra"><i></i></div>
+	<button id="jogar">JOGAR</button>
+	<div id="recado">Carregando a praia...</div>
+</div>
+<div class="tela" id="girar">
+	<svg viewBox="0 0 120 120" fill="none" stroke="#edfafa" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"><rect x="14" y="42" width="92" height="52" rx="9"/><path d="M30 26a42 42 0 0 1 58-6M88 6v15H73" stroke="#ffc72e"/></svg>
+	<div>Vire o celular de lado para surfar</div>
+</div>
+<script>
+// Os arquivos grandes vêm compactados e em pedaços; aqui eles voltam a ser um só.
+const PARTES = {"index.wasm": ["index.wasm.0.bin", "index.wasm.1.bin"], "index.pck": ["index.pck.0.bin", "index.pck.1.bin"]}, buscar = window.fetch.bind(window);
+window.fetch = async (u, o) => {
+	const nome = String(u.url || u).split('?')[0].split('/').pop();
+	if (!PARTES[nome]) return buscar(u, o);
+	const rs = await Promise.all(PARTES[nome].map(p => buscar(p, { credentials: 'same-origin' })));
+	const ruim = rs.find(r => !r.ok);
+	if (ruim) return ruim;
+	let i = 0, leitor = rs[0].body.getReader();
+	const tudo = new ReadableStream({ async pull(c) {
+		for (;;) {
+			const { done, value } = await leitor.read();
+			if (!done) return c.enqueue(value);
+			if (++i >= rs.length) return c.close();
+			leitor = rs[i].body.getReader();
+		}
+	} });
+	return new Response(tudo.pipeThrough(new DecompressionStream('gzip')), { headers: { 'Content-Type': nome.endsWith('.wasm') ? 'application/wasm' : 'application/octet-stream' } });
+};
+</script>
+<script src="index.js"></script>
+<script>
+const CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":13392880,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const recado = document.getElementById('recado'), abertura = document.getElementById('abertura');
+const jogar = document.getElementById('jogar'), barra = document.querySelector('#barra i');
+
+// Tela do iPhone tem 3 pontos por ponto: desenhar em 2 poupa bateria e quase não se nota.
+const nitidez = Math.min(window.devicePixelRatio || 1, 2);
+Object.defineProperty(window, 'devicePixelRatio', { configurable: true, get: () => nitidez });
+
+// Inclinação do celular: o jogo lê window.uba. O iPhone só libera depois de um toque e com https.
+window.uba = { x: 0, y: 0, z: 0, tem: 0 };
+const maca = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+let lado = 1;
+function mexeu(e) {
+	const a = e.accelerationIncludingGravity;
+	if (!a || a.x === null) return;
+	const s = maca ? 1 : -1; // para onde a gravidade puxa; o iPhone usa o sinal contrário
+	const g = (screen.orientation && screen.orientation.angle !== undefined ? screen.orientation.angle : (window.orientation || 0) + 360) % 360;
+	const x = a.x * s, y = a.y * s;
+	const q = g === 90 ? [-y, x] : g === 270 ? [y, -x] : g === 180 ? [-x, -y] : [x, y];
+	if (q[1] * lado > 6) lado = -lado; // ninguém joga de ponta-cabeça: o aparelho informou o lado trocado
+	window.uba.x = q[0] * lado; window.uba.y = q[1] * lado; window.uba.z = a.z * s; window.uba.tem = 1;
+}
+// Música pela página: não pesa na memória. Os arquivos já estão baixos, porque o iPhone ignora o volume.
+const som = new Audio(); let faixa = 0;
+const tocar = () => { som.src = 'musica-' + (faixa + 1) + '.mp3'; som.play().catch(() => {}); };
+som.onended = () => { faixa = (faixa + 1) % 3; tocar(); };
+window.ubaMusica = { quer: true, ligar(sim) { this.quer = sim; if (!sim) som.pause(); else if (som.src && som.paused) som.play().catch(() => {}); } };
+document.addEventListener('visibilitychange', () => { if (document.hidden) som.pause(); else if (som.src && window.ubaMusica.quer) som.play().catch(() => {}); });
+function liberarSensor() {
+	try {
+		if (window.DeviceMotionEvent && DeviceMotionEvent.requestPermission) {
+			DeviceMotionEvent.requestPermission().then(r => { if (r === 'granted') addEventListener('devicemotion', mexeu); }).catch(() => {});
+		} else if (window.DeviceMotionEvent) addEventListener('devicemotion', mexeu);
+	} catch (_) {}
+}
+jogar.onclick = () => {
+	liberarSensor();
+	tocar();
+	if (!window.ubaMusica.quer) som.pause();
+	const d = document.documentElement;
+	if (matchMedia('(pointer: coarse)').matches && d.requestFullscreen)
+		d.requestFullscreen({ navigationUI: 'hide' }).then(() => screen.orientation.lock && screen.orientation.lock('landscape')).catch(() => {});
+	abertura.remove();
+	document.getElementById('canvas').focus();
+};
+for (const n of ['gesturestart', 'contextmenu', 'dblclick']) document.addEventListener(n, e => e.preventDefault());
+
+const falta = Engine.getMissingFeatures({ threads: false });
+if (falta.length) {
+	barra.parentNode.remove();
+	recado.textContent = 'Este navegador não consegue abrir o jogo. Atualize o celular ou abra o link em https. (' + falta.join(', ') + ')';
+} else {
+	new Engine(CONFIG).startGame({ onProgress: (a, t) => { if (t > 0) barra.style.width = (100 * a / t) + '%';
+		if (t > 0 && a >= t) recado.textContent = 'Montando as ondas... Na primeira vez pode demorar um pouco.'; } }).then(() => {
+		barra.parentNode.remove();
+		jogar.style.display = 'block';
+		recado.textContent = maca ? 'Se o iPhone perguntar, permita o acesso ao movimento: ele controla a prancha.' : 'Use fones para ouvir o mar.';
+	}, e => { recado.textContent = 'Não deu para abrir: ' + (e.message || e); });
+}
+</script>
+</body>
+</html>
+
