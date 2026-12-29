@@ -45,7 +45,7 @@ h1 { margin: 0; font-size: min(17vh, 15vw); line-height: 1; font-weight: 900; fo
 </div>
 <script>
 // Os arquivos grandes vêm compactados e em pedaços; aqui eles voltam a ser um só.
-const PARTES = {"index.wasm": ["index.wasm.0.bin?v=2e53b66c", "index.wasm.1.bin?v=2e53b66c"], "index.pck": ["index.pck.0.bin?v=633da9d4", "index.pck.1.bin?v=633da9d4"]}, buscar = window.fetch.bind(window);
+const PARTES = {"index.wasm": ["index.wasm.0.bin?v=2e53b66c", "index.wasm.1.bin?v=2e53b66c"], "index.pck": ["index.pck.0.bin?v=f105ade5", "index.pck.1.bin?v=f105ade5"]}, buscar = window.fetch.bind(window);
 window.fetch = async (u, o) => {
 	const nome = String(u.url || u).split('?')[0].split('/').pop();
 	if (!PARTES[nome]) return buscar(u, o);
@@ -66,7 +66,7 @@ window.fetch = async (u, o) => {
 </script>
 <script src="index.js"></script>
 <script>
-const CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":18723724,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":20964504,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 const recado = document.getElementById('recado'), abertura = document.getElementById('abertura');
 const jogar = document.getElementById('jogar'), barra = document.querySelector('#barra i');
 
